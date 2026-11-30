@@ -82,7 +82,7 @@ async def _seed_pending_order(
             "lamports": lamports,
             "price": "100",
             "fee": "0.015",
-            "price_source": "pyth:SOL/USD",
+            "price_source": "jupiter:SOL/USD",
         },
         expires_at=expires_at or (datetime.now(UTC) + timedelta(minutes=5)),
         consumed_at=datetime.now(UTC),

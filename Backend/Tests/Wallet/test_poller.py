@@ -284,7 +284,7 @@ async def _seed_order(session, user_id: int, *, credits: Decimal, cold: str) -> 
             "lamports": lamports,
             "price": "100",
             "fee": "0.015",
-            "price_source": "pyth:SOL/USD",
+            "price_source": "jupiter:SOL/USD",
         },
         expires_at=datetime.now(UTC) + timedelta(minutes=5),
         consumed_at=datetime.now(UTC),

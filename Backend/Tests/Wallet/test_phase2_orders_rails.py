@@ -169,7 +169,7 @@ async def test_solana_adapter_quote_native_delegates_to_pricing():
         "lamports": 1_000_000_000,
         "price": "100.0",
         "fee": "0.015",
-        "price_source": "pyth:SOL/USD",
+        "price_source": "jupiter:SOL/USD",
     }
     with patch(
         "Backend.Wallet.rails.solana.quote_buy_lamports",

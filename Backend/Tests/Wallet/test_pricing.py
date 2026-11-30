@@ -1,4 +1,4 @@
-"""Pricing: Pyth staleness/confidence rejects and ceil lamports math."""
+"""Pricing: Jupiter SOL/USD parse rejects and ceil lamports math."""
 
 from __future__ import annotations
 
@@ -11,52 +11,38 @@ from fastapi import HTTPException
 
 from Backend.Wallet import pricing
 from Backend.Wallet.pricing import (
-    MAX_CONF_RATIO,
-    MAX_STALE_SEC,
+    SOL_MINT,
     SPREAD,
     SWAP_BUFFER,
-    _parse_sol_usd,
+    _parse_jupiter_sol_usd,
     quote_buy_lamports,
 )
 
 
-def _pyth_entry(
-    *,
-    price: int = 100_000_000,
-    conf: int = 100_000,
-    expo: int = -6,
-    publish_time: int | None = None,
-) -> dict:
+def _jupiter_payload(*, usd_price: float | int | str = 150.0) -> dict:
     return {
-        "price": {
-            "price": str(price),
-            "conf": str(conf),
-            "expo": expo,
-            "publish_time": publish_time if publish_time is not None else int(time.time()),
+        SOL_MINT: {
+            "usdPrice": usd_price,
+            "blockId": 1,
+            "decimals": 9,
         }
     }
 
 
-def test_parse_sol_usd_rejects_stale_price():
-    entry = _pyth_entry(publish_time=int(time.time()) - (MAX_STALE_SEC + 5))
-    with pytest.raises(ValueError, match="Stale"):
-        _parse_sol_usd(entry)
+def test_parse_jupiter_sol_usd_accepts_positive_price():
+    parsed = _parse_jupiter_sol_usd(_jupiter_payload(usd_price=150.25))
+    assert parsed["price"] == Decimal("150.25")
+    assert parsed["published_time"] <= int(time.time())
 
 
-def test_parse_sol_usd_rejects_wide_confidence():
-    # conf/price > 1%
-    price = 100_000_000  # $100 with expo -6
-    conf = int(price * (MAX_CONF_RATIO + Decimal("0.001")))
-    entry = _pyth_entry(price=price, conf=conf)
-    with pytest.raises(ValueError, match="Confidence"):
-        _parse_sol_usd(entry)
+def test_parse_jupiter_sol_usd_rejects_missing_usd_price():
+    with pytest.raises(ValueError, match="missing usdPrice"):
+        _parse_jupiter_sol_usd({})
 
 
-def test_parse_sol_usd_accepts_fresh_tight_price():
-    entry = _pyth_entry(price=150_000_000, conf=50_000)  # $150, conf $0.05
-    parsed = _parse_sol_usd(entry)
-    assert parsed["price"] == Decimal("150")
-    assert parsed["published_time"] == entry["price"]["publish_time"]
+def test_parse_jupiter_sol_usd_rejects_non_positive_price():
+    with pytest.raises(ValueError, match="Non positive"):
+        _parse_jupiter_sol_usd(_jupiter_payload(usd_price=0))
 
 
 @pytest.mark.asyncio
@@ -93,9 +79,9 @@ async def test_get_sol_usd_price_fail_closed_on_fetch_error():
     redis.get = AsyncMock(return_value=None)
 
     with patch(
-        "Backend.Wallet.pricing._fetch_sol_usd_from_pyth",
+        "Backend.Wallet.pricing._fetch_sol_usd_from_jupiter",
         new_callable=AsyncMock,
-        side_effect=RuntimeError("hermes down"),
+        side_effect=RuntimeError("jupiter down"),
     ):
         with pytest.raises(HTTPException) as exc:
             await pricing.get_sol_usd_price(redis)

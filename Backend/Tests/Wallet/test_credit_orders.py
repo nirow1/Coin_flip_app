@@ -43,7 +43,7 @@ async def _make_buy_quote(
             "lamports": lamports,
             "price": "100",
             "fee": "0.015",
-            "price_source": "pyth:SOL/USD",
+            "price_source": "jupiter:SOL/USD",
         },
         expires_at=expires_at or (datetime.now(UTC) + timedelta(minutes=5)),
     )
@@ -182,7 +182,7 @@ async def test_order_status_route_only_answers_owner(engine, test_app):
                     "lamports": 100_000_000,
                     "price": "100",
                     "fee": "0.015",
-                    "price_source": "pyth:SOL/USD",
+                    "price_source": "jupiter:SOL/USD",
                 },
                 expires_at=datetime.now(UTC) + timedelta(minutes=5),
                 consumed_at=datetime.now(UTC),
