@@ -16,6 +16,14 @@ from Backend.Wallet.jobs import (
     run_withdraw_sender,
 )
 
+# Register all ORM models so relationship("User") etc. resolve (API does this via routers).
+import Backend.Auth.models  # noqa: F401
+import Backend.Game.models  # noqa: F401
+import Backend.Leader_board.model  # noqa: F401
+import Backend.Notification.models  # noqa: F401
+import Backend.Social.models  # noqa: F401
+import Backend.Wallet.models  # noqa: F401
+
 logger = logging.getLogger(__name__)
 
 
