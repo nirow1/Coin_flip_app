@@ -1,7 +1,122 @@
+import { useEffect, useState } from 'react';
+import {
+  getEarningsLeaderboard,
+  getStreakLeaderboard,
+  type EarningsEntry,
+  type StreakEntry,
+} from '../../Api/leaderboard';
+
+type CreditsRow = {
+  rank: number;
+  name: string;
+  avatar: string;
+  credits: number;
+};
+
+type StreakRow = {
+  rank: number;
+  name: string;
+  avatar: string;
+  streak: number;
+};
+
+function displayName(username: string | null, userId: number): string {
+  return username ?? `Player ${userId}`;
+}
+
+function mapEarnings(entries: EarningsEntry[]): CreditsRow[] {
+  return entries.map((e, i) => {
+    const name = displayName(e.username, e.user_id);
+    return {
+      rank: i + 1,
+      name,
+      avatar: name.charAt(0).toUpperCase(),
+      credits: Number(e.total_earnings),
+    };
+  });
+}
+
+function mapStreaks(entries: StreakEntry[]): StreakRow[] {
+  return entries.map((e, i) => {
+    const name = displayName(e.username, e.user_id);
+    return {
+      rank: i + 1,
+      name,
+      avatar: name.charAt(0).toUpperCase(),
+      streak: e.longest_streak,
+    };
+  });
+}
+
 export default function Leaderboards() {
+  const [creditsData, setCredits] = useState<CreditsRow[]>([]);
+  const [streakData, setStreaks] = useState<StreakRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [friendsOnly, setFriendsOnly] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const load = async () => {
+      setLoading(true);
+      setError(null);
+      try {
+        const [creditsRes, streakRes] = await Promise.all([
+          getEarningsLeaderboard(friendsOnly, 50),
+          getStreakLeaderboard(friendsOnly, 50),
+        ]);
+        if (!cancelled) {
+          setCredits(mapEarnings(creditsRes.data));
+          setStreaks(mapStreaks(streakRes.data));
+        }
+      } catch {
+        if (!cancelled) setError('Failed to load leaderboards');
+      } finally {
+        if (!cancelled) setLoading(false);
+      };
+    };
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, [friendsOnly]);
+
   return (
     <div className="p-6 max-w-7xl text-gray-900">
-      <h2 className="text-3xl text-[#efbf04] mb-5 font-[Alexandria]">Leaderboards</h2>
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+        <h2 className="text-3xl text-[#efbf04] font-[Alexandria] m-0">Leaderboards</h2>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => setFriendsOnly(false)}
+            className={`px-3 py-1.5 text-sm font-[Alexandria] rounded-lg border ${
+              !friendsOnly
+                ? 'bg-[#efbf04] text-white border-[#efbf04]'
+                : 'bg-white text-gray-600 border-gray-200'
+            }`}
+          >
+            Global
+          </button>
+          <button
+            type="button"
+            onClick={() => setFriendsOnly(true)}
+            className={`px-3 py-1.5 text-sm font-[Alexandria] rounded-lg border ${
+              friendsOnly
+                ? 'bg-[#efbf04] text-white border-[#efbf04]'
+                : 'bg-white text-gray-600 border-gray-200'
+            }`}
+          >
+            Friends
+          </button>
+        </div>
+      </div>
+      {loading && (
+        <p className="text-sm text-gray-400 font-[Alexandria] mb-4">Loading leaderboards…</p>
+      )}
+      {error && (
+        <p className="text-sm text-red-500 font-[Alexandria] mb-4">{error}</p>
+      )}
       <div className="grid grid-cols-2 gap-5">
 
         {/* Total Credits Won */}
@@ -24,7 +139,14 @@ export default function Leaderboards() {
               </tr>
             </thead>
             <tbody>
-              {creditsData.map((p) => (
+              {!loading && !error && creditsData.length === 0 && (
+                <tr>
+                  <td colSpan={3} className="px-5 py-6 text-sm text-gray-400 font-[Alexandria] text-center">
+                    No entries yet
+                  </td>
+                </tr>
+              )}
+              {!loading && !error && creditsData.map((p) => (
                 <tr key={p.rank} className="border-b border-gray-50 last:border-0 hover:bg-[#fffdf0] transition-colors">
                   <td className={`px-5 py-3 font-bold font-[Alexandria] text-sm ${rankColor(p.rank)}`}>{p.rank}</td>
                   <td className="px-2 py-3">
@@ -60,7 +182,14 @@ export default function Leaderboards() {
               </tr>
             </thead>
             <tbody>
-              {streakData.map((p) => (
+              {!loading && !error && streakData.length === 0 && (
+                <tr>
+                  <td colSpan={3} className="px-5 py-6 text-sm text-gray-400 font-[Alexandria] text-center">
+                    No entries yet
+                  </td>
+                </tr>
+              )}
+              {!loading && !error && streakData.map((p) => (
                 <tr key={p.rank} className="border-b border-gray-50 last:border-0 hover:bg-[#fffdf0] transition-colors">
                   <td className={`px-5 py-3 font-bold font-[Alexandria] text-sm ${rankColor(p.rank)}`}>{p.rank}</td>
                   <td className="px-2 py-3">
@@ -80,28 +209,6 @@ export default function Leaderboards() {
     </div>
   );
 }
-
-const creditsData = [
-  { rank: 1, name: 'CryptoKing', avatar: 'C', credits: 142800 },
-  { rank: 2, name: 'LuckyFlip', avatar: 'L', credits: 98500 },
-  { rank: 3, name: 'GoldRush', avatar: 'G', credits: 87200 },
-  { rank: 4, name: 'HeadsUp', avatar: 'H', credits: 74100 },
-  { rank: 5, name: 'CoinMaster', avatar: 'M', credits: 61300 },
-  { rank: 6, name: 'DoubleDown', avatar: 'D', credits: 53700 },
-  { rank: 7, name: 'TailSpin', avatar: 'T', credits: 44900 },
-  { rank: 8, name: 'FlipPro', avatar: 'F', credits: 38200 },
-];
-
-const streakData = [
-  { rank: 1, name: 'LuckyFlip', avatar: 'L', streak: 24 },
-  { rank: 2, name: 'GoldRush', avatar: 'G', streak: 19 },
-  { rank: 3, name: 'CryptoKing', avatar: 'C', streak: 17 },
-  { rank: 4, name: 'FlipPro', avatar: 'F', streak: 14 },
-  { rank: 5, name: 'HeadsUp', avatar: 'H', streak: 11 },
-  { rank: 6, name: 'TailSpin', avatar: 'T', streak: 9 },
-  { rank: 7, name: 'DoubleDown', avatar: 'D', streak: 8 },
-  { rank: 8, name: 'CoinMaster', avatar: 'M', streak: 6 },
-];
 
 const rankColor = (rank: number) => {
   if (rank === 1) return 'text-[#efbf04]';
