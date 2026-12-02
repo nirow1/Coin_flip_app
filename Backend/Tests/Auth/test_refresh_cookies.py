@@ -7,6 +7,7 @@ import pytest
 
 from Backend.config import settings
 from Backend.Core.security import create_refresh_token
+from Backend.Tests.Auth.email_test_helpers import register_verify_login
 
 REGISTER_BODY = {
     "email": "refresh@example.com",
@@ -35,12 +36,10 @@ def _set_cookie_map(response) -> dict[str, dict[str, str]]:
     return parsed
 
 
-async def _register_and_login(client):
-    reg = await client.post("/auth/register", json=REGISTER_BODY)
-    assert reg.status_code == 200, reg.text
-    login = await client.post("/auth/login", json=LOGIN_BODY)
-    assert login.status_code == 200, login.text
-    return login
+async def _register_and_login(client, mock_send_verification_email):
+    return await register_verify_login(
+        client, mock_send_verification_email, body=REGISTER_BODY
+    )
 
 
 def _csrf_headers(client) -> dict[str, str]:
@@ -58,8 +57,8 @@ def _set_access_cookie(client, value: str) -> None:
 
 
 @pytest.mark.asyncio
-async def test_login_sets_access_refresh_and_csrf_cookies(client):
-    login = await _register_and_login(client)
+async def test_login_sets_access_refresh_and_csrf_cookies(client, mock_send_verification_email):
+    login = await _register_and_login(client, mock_send_verification_email)
     assert login.json() == {"ok": True}
 
     cookies = _set_cookie_map(login)
@@ -78,8 +77,8 @@ async def test_login_sets_access_refresh_and_csrf_cookies(client):
 
 
 @pytest.mark.asyncio
-async def test_refresh_valid_issues_new_cookies_and_auth_works(client):
-    await _register_and_login(client)
+async def test_refresh_valid_issues_new_cookies_and_auth_works(client, mock_send_verification_email):
+    await _register_and_login(client, mock_send_verification_email)
 
     refresh = await client.post("/auth/refresh")
     assert refresh.status_code == 200
@@ -108,8 +107,8 @@ async def test_refresh_missing_cookie_returns_401(client):
 
 
 @pytest.mark.asyncio
-async def test_refresh_access_token_as_refresh_returns_401(client):
-    await _register_and_login(client)
+async def test_refresh_access_token_as_refresh_returns_401(client, mock_send_verification_email):
+    await _register_and_login(client, mock_send_verification_email)
     access = client.cookies.get("access_token")
     assert access
 
@@ -120,8 +119,8 @@ async def test_refresh_access_token_as_refresh_returns_401(client):
 
 
 @pytest.mark.asyncio
-async def test_refresh_wrong_type_returns_401(client):
-    await _register_and_login(client)
+async def test_refresh_wrong_type_returns_401(client, mock_send_verification_email):
+    await _register_and_login(client, mock_send_verification_email)
     me = await client.get("/auth/me")
     user_id = me.json()["id"]
 
@@ -143,8 +142,8 @@ async def test_refresh_wrong_type_returns_401(client):
 
 
 @pytest.mark.asyncio
-async def test_refresh_expired_refresh_returns_401(client):
-    await _register_and_login(client)
+async def test_refresh_expired_refresh_returns_401(client, mock_send_verification_email):
+    await _register_and_login(client, mock_send_verification_email)
     me = await client.get("/auth/me")
     user_id = me.json()["id"]
 
@@ -166,8 +165,8 @@ async def test_refresh_expired_refresh_returns_401(client):
 
 
 @pytest.mark.asyncio
-async def test_refresh_mismatched_token_version_returns_401(client):
-    await _register_and_login(client)
+async def test_refresh_mismatched_token_version_returns_401(client, mock_send_verification_email):
+    await _register_and_login(client, mock_send_verification_email)
     me = await client.get("/auth/me")
     user_id = me.json()["id"]
 
@@ -183,8 +182,8 @@ async def test_refresh_mismatched_token_version_returns_401(client):
 
 
 @pytest.mark.asyncio
-async def test_refresh_past_absolute_session_cap_returns_401(client):
-    await _register_and_login(client)
+async def test_refresh_past_absolute_session_cap_returns_401(client, mock_send_verification_email):
+    await _register_and_login(client, mock_send_verification_email)
     me = await client.get("/auth/me")
     user_id = me.json()["id"]
 
@@ -201,8 +200,8 @@ async def test_refresh_past_absolute_session_cap_returns_401(client):
 
 
 @pytest.mark.asyncio
-async def test_logout_invalidates_previous_refresh(client):
-    await _register_and_login(client)
+async def test_logout_invalidates_previous_refresh(client, mock_send_verification_email):
+    await _register_and_login(client, mock_send_verification_email)
     old_refresh = client.cookies.get("refresh_token")
     assert old_refresh
 
@@ -217,8 +216,8 @@ async def test_logout_invalidates_previous_refresh(client):
 
 
 @pytest.mark.asyncio
-async def test_access_path_rejects_missing_type(client):
-    await _register_and_login(client)
+async def test_access_path_rejects_missing_type(client, mock_send_verification_email):
+    await _register_and_login(client, mock_send_verification_email)
     me = await client.get("/auth/me")
     user_id = me.json()["id"]
 
@@ -237,8 +236,8 @@ async def test_access_path_rejects_missing_type(client):
 
 
 @pytest.mark.asyncio
-async def test_access_path_rejects_refresh_type(client):
-    await _register_and_login(client)
+async def test_access_path_rejects_refresh_type(client, mock_send_verification_email):
+    await _register_and_login(client, mock_send_verification_email)
     refresh = client.cookies.get("refresh_token")
     assert refresh
 
@@ -249,8 +248,8 @@ async def test_access_path_rejects_refresh_type(client):
 
 
 @pytest.mark.asyncio
-async def test_access_path_rejects_invalid_signature(client):
-    await _register_and_login(client)
+async def test_access_path_rejects_invalid_signature(client, mock_send_verification_email):
+    await _register_and_login(client, mock_send_verification_email)
     me = await client.get("/auth/me")
     user_id = me.json()["id"]
 
@@ -270,16 +269,16 @@ async def test_access_path_rejects_invalid_signature(client):
 
 
 @pytest.mark.asyncio
-async def test_game_join_without_csrf_returns_403(client):
-    await _register_and_login(client)
+async def test_game_join_without_csrf_returns_403(client, mock_send_verification_email):
+    await _register_and_login(client, mock_send_verification_email)
     response = await client.post("/game/join", params={"side": "heads"})
     assert response.status_code == 403
     assert response.json()["detail"] == "CSRF check failed"
 
 
 @pytest.mark.asyncio
-async def test_game_join_with_matching_csrf_passes_csrf_check(client):
-    await _register_and_login(client)
+async def test_game_join_with_matching_csrf_passes_csrf_check(client, mock_send_verification_email):
+    await _register_and_login(client, mock_send_verification_email)
     response = await client.post(
         "/game/join",
         params={"side": "heads"},

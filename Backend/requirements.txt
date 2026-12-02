@@ -11,6 +11,7 @@ bcrypt>=4.2.0
 redis>=5.2.0
 httpx>=0.28.0
 alembic>=1.14.0
+aiosmtplib>=2.0.0
 solana>=0.40.0,<0.41
 solders>=0.28.0,<0.30
 google-auth>=2.37.0

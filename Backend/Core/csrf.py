@@ -10,6 +10,8 @@ _EXEMPT_PATHS = frozenset(
         "/auth/login",
         "/auth/register",
         "/auth/refresh",
+        "/auth/verify-email",
+        "/auth/resend-verification",
         "/wallet/webhook/solana",
     }
 )

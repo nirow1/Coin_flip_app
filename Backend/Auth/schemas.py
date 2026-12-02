@@ -21,9 +21,11 @@ class RegisterRequest(BaseModel):
             raise ValueError('Password must contain at least one uppercase letter')
         return v
 
+
 class LoginRequest(BaseModel):
     email: EmailStr
     password: str
+
 
 class UserResponse(BaseModel):
     id: int
@@ -31,6 +33,15 @@ class UserResponse(BaseModel):
     country: str
     created_at: datetime
 
+
 class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
+
+
+class VerifyEmailRequest(BaseModel):
+    token: str
+
+
+class ResendVerificationRequest(BaseModel):
+    email: EmailStr

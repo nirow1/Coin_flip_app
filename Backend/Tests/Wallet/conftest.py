@@ -1,4 +1,4 @@
-from unittest.mock import MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker, AsyncSession
 from Backend.Wallet.router import router as wallet_router
 from Backend.Auth.router import router as auth_router
@@ -121,20 +121,33 @@ def test_app():
 
 @pytest_asyncio.fixture(loop_scope="session")
 async def auth_user(client):
-    # Register user through the API — wallet is created automatically by register_user
-    reg = await client.post("/auth/register", json={
-        "email": "router@example.com",
-        "username": "routeruser",
-        "password": "Secret123!",
-        "country": "CZ",
-        "dob": "2000-01-01"
-    })
-    assert reg.status_code == 200, reg.text
+    # Session-scoped: patch locally (Tests/conftest SMTP mock is function-scoped).
+    from Backend.Tests.Auth.email_test_helpers import raw_token_from_mock
+
+    with patch(
+        "Backend.Auth.service.send_verification_email",
+        new_callable=AsyncMock,
+    ) as mock_send:
+        reg = await client.post(
+            "/auth/register",
+            json={
+                "email": "router@example.com",
+                "username": "routeruser",
+                "password": "Secret123!",
+                "country": "CZ",
+                "dob": "2000-01-01",
+            },
+        )
+        assert reg.status_code == 200, reg.text
+        token_raw = raw_token_from_mock(mock_send)
+
+    verify = await client.post("/auth/verify-email", json={"token": token_raw})
+    assert verify.status_code == 200, verify.text
 
     # Login sets HttpOnly access_token cookie (body is {"ok": True} only)
     response = await client.post(
         "/auth/login",
-        json={"email": "router@example.com", "password": "Secret123!"}
+        json={"email": "router@example.com", "password": "Secret123!"},
     )
     assert response.status_code == 200, response.text
     token = response.cookies.get("access_token")

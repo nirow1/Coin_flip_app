@@ -38,6 +38,18 @@ class Settings(BaseSettings):
     WITHDRAW_DAILY_GLOBAL_CAP_CREDITS: Decimal = Decimal("5000.00")
     WITHDRAW_FEE_CREDITS: Decimal = Decimal("0.50")
 
+    # Email verification (empty SMTP_HOST = skip send, log verify URL)
+    SMTP_HOST: str = ""
+    SMTP_PORT: int = 587
+    SMTP_USER: str = ""
+    SMTP_PASSWORD: str = ""
+    SMTP_FROM: str = ""
+    SMTP_STARTTLS: bool = True
+    SMTP_TIMEOUT_SECONDS: int = 10
+    FRONTEND_URL: str = "http://localhost:5173"
+    EMAIL_VERIFY_EXPIRE_HOURS: int = 24
+    EMAIL_RESEND_COOLDOWN_SECONDS: int = 60
+
     @field_validator("DATABASE_URL", mode="before")
     @classmethod
     def normalize_database_url(cls, v: object) -> object:
