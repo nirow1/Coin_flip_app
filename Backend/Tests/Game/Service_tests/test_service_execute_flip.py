@@ -1,10 +1,48 @@
 from datetime import timedelta
+from decimal import Decimal
 from unittest.mock import patch
 from Backend.Game.models import GamePlayer
 from Backend.Game.service import GameService
 import pytest
 
 pytestmark = pytest.mark.asyncio(loop_scope="session")
+
+
+async def test_execute_flip_solo_player_finishes_and_cashes_out(
+    session, make_game, create_test_user, mock_wallet, mock_leaderboard
+):
+    service = GameService(session)
+    game = await make_game("active", timedelta(seconds=1))
+    # Use pool >= 20 so floored 5% tax in _set_initial_player_count is visible (tax=1)
+    game.prize_pool = Decimal("20")
+    game.current_player_count = 1
+    game.initial_player_count = None
+
+    user = await create_test_user("solo_flip@test.com")
+    session.add(
+        GamePlayer(
+            game_id=game.id,
+            user_id=user.id,
+            side="heads",
+            round_number=1,
+            is_eliminated=False,
+        )
+    )
+    await session.flush()
+
+    game_after_flip = await service.execute_flip(game.id, mock_wallet, mock_leaderboard)
+
+    assert game_after_flip.status == "finished"
+    assert game_after_flip.initial_player_count == 1
+    # Floored 5% tax: 20 * 0.05 = 1 → prize_pool 19
+    assert game_after_flip.prize_pool == Decimal("19")
+    mock_wallet.credit.assert_awaited_once_with(user.id, Decimal("19"))
+    mock_leaderboard.increment_earnings.assert_awaited_once()
+    mock_leaderboard.update_streak.assert_awaited_once()
+
+    player = await service.get_game_player(game.id, user.id)
+    assert player.is_eliminated is True
+    assert player.cashout_decision == "cashout"
 
 
 async def test_execute_flip_finished(session, make_game, create_test_user, mock_wallet, mock_leaderboard):
@@ -122,4 +160,14 @@ async def test_execute_flip_all_one_side(session, make_game, create_test_user, m
     game_after_flip = await service.execute_flip(game.id, mock_wallet, mock_leaderboard)
 
     assert game_after_flip.status == "showdown_pending"
+
+
+async def test_execute_flip_empty_open_game_finishes(session, make_game, mock_wallet, mock_leaderboard):
+    service = GameService(session)
+    game = await make_game("open", timedelta(seconds=1))
+
+    game_after_flip = await service.execute_flip(game.id, mock_wallet, mock_leaderboard)
+
+    assert game_after_flip.status == "finished"
+    assert game_after_flip.current_player_count == 0
 

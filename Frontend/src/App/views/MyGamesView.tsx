@@ -4,12 +4,24 @@ import gameThumb from '../../imports/gold_diagonal.jpg';
 
 const statusStyle: Record<string, string> = {
   live: 'bg-green-100 text-green-700',
+  showdown: 'bg-amber-100 text-amber-800',
   ended: 'bg-gray-100 text-gray-500',
   won: 'bg-[#fff7d6] text-[#7a4f00]',
   eliminated: 'bg-red-50 text-red-500',
 };
 
+function isShowdownStatus(status: string): boolean {
+  return status === 'showdown_pending' || status === 'showdown_active';
+}
+
+/** Badge key: raw game status overrides outcome when in showdown. */
+function displayStatus(game: MyGameItemResponse): string {
+  if (isShowdownStatus(game.status)) return 'showdown';
+  return game.outcome;
+}
+
 function outcomeLabel(game: MyGameItemResponse): string {
+  if (isShowdownStatus(game.status)) return 'Showdown';
   if (game.outcome === 'eliminated') {
     return `Eliminated in round: ${game.round_number}`;
   }
@@ -72,7 +84,7 @@ export default function MyGames() {
             <div className="flex-1 px-5 flex flex-col gap-1.5 min-w-0">
               <div className="flex items-center gap-2">
                 <span className="font-bold text-gray-800 font-[Alexandria] text-sm">#{game.id}</span>
-                <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full font-[Alexandria] ${statusStyle[game.outcome]}`}>
+                <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full font-[Alexandria] ${statusStyle[displayStatus(game)]}`}>
                   {outcomeLabel(game)}
                 </span>
               </div>
@@ -82,7 +94,7 @@ export default function MyGames() {
                   {Number(game.prize_pool).toLocaleString()} coins
                 </span>
               </p>
-              {game.outcome === 'live' && (
+              {displayStatus(game) === 'live' && (
                 <div className="flex items-center gap-2">
                   <span className="text-[10px] text-gray-400 font-[Alexandria] w-12">H {game.heads}%</span>
                   <div className="flex-1 h-2 rounded-full overflow-hidden flex gap-px">

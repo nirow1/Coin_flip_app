@@ -22,9 +22,11 @@ class GameEngine:
         """Flip at/after 19:00 UTC once per day, and ensure an open game ~once per minute.
 
         Ordering: flip/showdown runs before ensure so a due open game is not
-        cancelled-by-staleness instead of flipped. If flip fails and the game
-        stays open past flip_time, the next ensure tick cancels + refunds
-        (intentional fallback; service applies a short grace window).
+        cancelled-by-staleness instead of flipped. If some flips succeed and a
+        game still stays open past flip_time, a later ensure tick cancels +
+        refunds (intentional fallback; service applies a short grace window).
+        If every flip attempt fails, last_flip_date is left unset so the next
+        post-19:00 tick retries before ensure can void those games as stale.
 
         Flips commit separately from ensure_open_game so a ensure failure cannot
         roll back the day's payouts. Tick-level errors are logged and the loop
@@ -42,6 +44,9 @@ class GameEngine:
                 timer_keys: list[str] = []
 
                 if should_flip:
+                    flip_attempts = 0
+                    flip_successes = 0
+
                     async with self.async_session() as session:
                         service = GameService(session)
                         wallet = WalletService(session)
@@ -52,6 +57,7 @@ class GameEngine:
                         for game in games:
                             if game.status not in ("open", "active", "showdown_pending"):
                                 continue
+                            flip_attempts += 1
                             try:
                                 async with session.begin_nested():
                                     if game.status in ("open", "active"):
@@ -66,12 +72,17 @@ class GameEngine:
                                         )
                                         if timer_key:
                                             timer_keys.append(timer_key)
+                                flip_successes += 1
                             except Exception as e:
                                 print(f"Error processing game {game.id}: {e}")
 
                         await session.commit()
 
-                    await self._mark_daily_flip_done(now)
+                    # Only mark the day done when there was nothing to flip, or
+                    # at least one flip/showdown start succeeded. All-fail must
+                    # leave Redis unset so the next tick retries.
+                    if flip_attempts == 0 or flip_successes > 0:
+                        await self._mark_daily_flip_done(now)
                     await self._set_timer_keys(timer_keys)
 
                 await self._recover_missing_showdown_timers()

@@ -169,7 +169,7 @@ export default function Leaderboards() {
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#efbf04" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
             </div>
             <div>
-              <p className="font-bold text-gray-900 font-[Alexandria]">Longest Win Streak</p>
+              <p className="font-bold text-gray-900 font-[Alexandria]">Longest Streak</p>
               <p className="text-xs text-gray-400 font-[Alexandria]">All time</p>
             </div>
           </div>

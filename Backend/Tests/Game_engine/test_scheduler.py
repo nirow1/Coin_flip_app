@@ -188,6 +188,39 @@ async def test_scheduler_game_error_continues_processing():
     mock_service.ensure_open_game.assert_awaited_once_with(mock_wallet)
     assert mock_session.begin_nested.call_count == 2
     assert mock_session.commit.await_count == 2  # flip commit + ensure commit
+    # Partial success still marks the day done
+    engine.redis_client.set.assert_any_await("scheduler:last_flip_date", "2025-01-01")
+
+
+@freeze_time("2025-01-01 19:00:00", tz_offset=0)
+async def test_scheduler_all_flip_failures_do_not_mark_day_done():
+    """If every flip fails, Redis must stay unmarked so the next tick retries."""
+    engine, mock_session, _ = make_engine_with_mocks()
+    mock_service = _configure_service(AsyncMock())
+    mock_wallet = AsyncMock()
+    mock_leaderboard = AsyncMock()
+
+    game_1 = create_game(1, "active")
+    game_2 = create_game(2, "open")
+    mock_service.get_active_games.return_value = [game_1, game_2]
+    mock_service.execute_flip.side_effect = Exception("flip boom")
+
+    patches = _patch_scheduler(mock_service, mock_wallet, mock_leaderboard, stop_at=2)
+    with patches[0], patches[1], patches[2], patches[3]:
+        with pytest.raises(asyncio.CancelledError):
+            await engine.daily_scheduler()
+
+    # Both ticks still attempt flips (day never marked done)
+    assert mock_service.execute_flip.await_count == 4
+    assert mock_service.get_active_games.await_count == 2
+    marked = [
+        c
+        for c in engine.redis_client.set.await_args_list
+        if c.args and c.args[0] == "scheduler:last_flip_date"
+    ]
+    assert marked == []
+    # ensure still ran each tick (stale cancel is a separate path)
+    assert mock_service.ensure_open_game.await_count == 2
 
 
 @freeze_time("2025-01-01 19:30:00", tz_offset=0)

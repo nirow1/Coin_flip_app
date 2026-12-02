@@ -1,6 +1,6 @@
 import secrets
 from datetime import datetime, timedelta, timezone
-from decimal import Decimal
+from decimal import ROUND_DOWN, Decimal
 
 from redis.asyncio import Redis
 from sqlalchemy import select
@@ -119,19 +119,33 @@ class GameService:
         if game.status not in ("open", "active"):
             raise ValueError("Cannot flip in this game state")
 
+        # Empty open/active game: nothing to flip — close as finished (avoid / 0 later)
+        if not players:
+            game.current_player_count = 0
+            return await self._set_game_state(game, "finished")
+
         # Increment round count for all players and assign random side to those who haven't chosen yet
         for player in players:
             player.round_number += 1
             if player.side is None:
                 player.side = self._flip_coin()
 
-        # All players chose the same side → trigger showdown
-        if len({p.side for p in players}) == 1:
+        # All players chose the same side → trigger showdown (need ≥2; solo is always "one side")
+        if len(players) >= 2 and len({p.side for p in players}) == 1:
             game.status = "showdown_pending"
             self._set_initial_player_count(game, len(players))
             # Reset sides so players get a fresh choice when showdown_active begins
             for player in players:
                 player.side = None
+            await self.session.flush()
+            return game
+
+        # Solo player: finish + cash out (no flip — nothing to eliminate against)
+        if len(players) == 1:
+            self._set_initial_player_count(game, 1)
+            game.status = "finished"
+            game.current_player_count = 1
+            await self._cashout(players[0], game, game.prize_pool, wallet, leaderboard)
             await self.session.flush()
             return game
 
@@ -315,7 +329,7 @@ class GameService:
             raise ValueError("Only open or active games can be canceled")
 
         # All seats (including eliminated) paid 1.00; refund each for open/active void.
-        # House absorbs the 2% edge if the game had already flipped (prize_pool *= 0.98).
+        # House absorbs the floored 5% tax if the game had already flipped.
         players = await self.get_all_players(game_id)
         for player in players:
             await self._refund(player, wallet)
@@ -543,7 +557,10 @@ class GameService:
 
         if len(survivors) == 1:
             game.status = "finished"
-        elif game.current_player_count / game.initial_player_count <= 0.05:
+        elif (
+            game.initial_player_count
+            and game.current_player_count / game.initial_player_count <= 0.05
+        ):
             game.status = "showdown_pending"
         else:
             game.status = "active"
@@ -561,8 +578,8 @@ class GameService:
     def _set_initial_player_count(game: Game, count: int):
         if game.initial_player_count is None:
             game.initial_player_count = count
-            game.prize_pool *= Decimal("0.98")
-            game.prize_pool = game.prize_pool.quantize(Decimal("0.01"))
+            tax = (game.prize_pool * Decimal("0.05")).to_integral_value(rounding=ROUND_DOWN)
+            game.prize_pool = (game.prize_pool - tax).quantize(Decimal("1"))
 
     @staticmethod
     async def get_percentages(game_id: int, round_id: int, redis_client: Redis) -> dict:
