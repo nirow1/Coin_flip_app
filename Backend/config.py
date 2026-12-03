@@ -38,7 +38,9 @@ class Settings(BaseSettings):
     WITHDRAW_DAILY_GLOBAL_CAP_CREDITS: Decimal = Decimal("5000.00")
     WITHDRAW_FEE_CREDITS: Decimal = Decimal("0.50")
 
-    # Email verification (empty SMTP_HOST = skip send, log verify URL)
+    # Email verification — prefer Resend HTTPS (works on Railway Hobby).
+    # Empty RESEND_API_KEY + empty SMTP_HOST = skip send, log verify URL.
+    RESEND_API_KEY: str = ""
     SMTP_HOST: str = ""
     SMTP_PORT: int = 587
     SMTP_USER: str = ""
