@@ -1,6 +1,6 @@
 ---
 name: Wire Friends API
-overview: "Mount the Social router, enrich FriendResponse with the other user’s id/username, fill Frontend/src/Api/social.ts, and replace FriendsView mock data with real list/pending/search/request/accept/decline/remove plus Challenge (invite to open game)."
+overview: Mount the Social router, enrich FriendResponse with the other user’s id/username, fill Frontend/src/Api/social.ts, and replace FriendsView mock data with real list/pending/search/request/accept/decline/remove plus Challenge (invite to open game).
 todos:
   - id: mount-router
     content: Include Social router in Backend/main.py
