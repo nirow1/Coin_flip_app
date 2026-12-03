@@ -68,7 +68,7 @@ async def get_friends(user: User = Depends(get_current_user), session: AsyncSess
             id=f.id,
             user_id=f.user_id,
             friend_id=f.friend_id,
-            status=f.status.value if hasattr(f.status, "value") else str(f.status),
+            status=f.status.name if hasattr(f.status, "name") else str(f.status),
             other_user_id=other_user_id,
             username=username,
         )
@@ -85,7 +85,7 @@ async def get_pending_requests(user: User = Depends(get_current_user), session: 
             id=f.id,
             user_id=f.user_id,
             friend_id=f.friend_id,
-            status=f.status.value if hasattr(f.status, "value") else str(f.status),
+            status=f.status.name if hasattr(f.status, "name") else str(f.status),
             other_user_id=other_user_id,
             username=username,
         )
