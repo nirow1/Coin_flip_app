@@ -1,12 +1,15 @@
 from __future__ import annotations
+
 from typing import TYPE_CHECKING
-from sqlalchemy import select, or_, update, delete
+
+from sqlalchemy import delete, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
+
 from Backend.Auth.models import User
 from Backend.Game.models import GamePlayer
 from Backend.Notification.service import NotificationService
-from Backend.Social.models import Friend
 from Backend.Social.enums import FriendStatus
+from Backend.Social.models import Friend
 from Backend.Wallet.services import WalletService
 
 if TYPE_CHECKING:
@@ -94,16 +97,36 @@ class FriendService:
             await self.session.rollback()
             return False
 
-    async def get_friends(self, user_id: int) -> list[Friend]:
+    async def get_friends(self, user_id: int) -> list[tuple[Friend, int, str | None]]:
         result = await self.session.execute(
             select(Friend).where(
                 or_(Friend.user_id == user_id, Friend.friend_id == user_id),
                 Friend.status == FriendStatus.ACCEPTED,
             )
         )
-        return list(result.scalars().all())
+        friends = list(result.scalars().all())
+        other_ids = [
+            f.friend_id if f.user_id == user_id else f.user_id
+            for f in friends
+        ]
+        if not other_ids:
+            return []
+        users_result = await self.session.execute(
+            select(User.id, User.username).where(User.id.in_(other_ids))
+        )
+        username_by_id = {row.id: row.username for row in users_result.all()}
 
-    async def get_pending_request(self, user_id: int) -> list[Friend]:
+        return [
+        (
+            f,
+            f.friend_id if f.user_id == user_id else f.user_id,
+            username_by_id.get(f.friend_id if f.user_id == user_id else f.user_id),
+        )
+        for f in friends
+    ]
+
+
+    async def get_pending_request(self, user_id: int) -> list[tuple[Friend, int, str | None]]:
         # Returns requests sent TO this user (they are the recipient)
         result = await self.session.execute(
             select(Friend).where(
@@ -111,7 +134,22 @@ class FriendService:
                 Friend.status == FriendStatus.PENDING,
             )
         )
-        return list(result.scalars().all())
+        pending = list(result.scalars().all())
+
+        requester_ids = [f.user_id for f in pending]
+        if not requester_ids:
+            return []
+
+        users_result = await self.session.execute(
+            select(User.id, User.username).where(User.id.in_(requester_ids))
+        )
+        username_by_id = {row.id: row.username for row in users_result.all()}
+
+        return [
+            (f, f.user_id, username_by_id.get(f.user_id))
+            for f in pending
+        ]
+
 
     async def search_users(self, query: str, user_id: int) -> list[User]:
         pattern = f"%{query}%"

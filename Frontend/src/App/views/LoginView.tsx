@@ -135,26 +135,6 @@ export default function Login() {
                 onChange={(e) => setPassword(e.target.value)}
                 className="w-full pl-9 pr-10 py-2.5 text-sm border border-gray-200 rounded-lg outline-none focus:ring-2 focus:ring-gray-900 focus:border-transparent transition placeholder:text-gray-400 text-gray-900"
               />
-
-              {error && (
-                <p className="text-sm text-red-600 text-center">{error}</p>
-              )}
-
-              {needsVerification && (
-                <button
-                  type="button"
-                  onClick={handleResend}
-                  disabled={resendLoading || !email}
-                  className="w-full py-2 text-sm font-medium text-gray-900 underline disabled:opacity-60"
-                >
-                  {resendLoading ? "Sending…" : "Resend confirmation email"}
-                </button>
-              )}
-
-              {resendMessage && (
-                <p className="text-sm text-gray-600 text-center">{resendMessage}</p>
-              )}
-
               <button
                 type="button"
                 onClick={() => setShowPassword((v) => !v)}
@@ -164,6 +144,25 @@ export default function Login() {
                 {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
               </button>
             </div>
+
+            {error && (
+              <p className="text-sm text-red-600 text-center">{error}</p>
+            )}
+
+            {needsVerification && (
+              <button
+                type="button"
+                onClick={handleResend}
+                disabled={resendLoading || !email}
+                className="w-full py-2 text-sm font-medium text-gray-900 underline disabled:opacity-60"
+              >
+                {resendLoading ? "Sending…" : "Resend confirmation email"}
+              </button>
+            )}
+
+            {resendMessage && (
+              <p className="text-sm text-gray-600 text-center">{resendMessage}</p>
+            )}
           </div>
 
           {/* Submit */}

@@ -6,6 +6,8 @@ class FriendResponse(BaseModel):
     user_id: int
     friend_id: int
     status: str
+    other_user_id: int
+    username: str | None
 
     model_config = {"from_attributes": True}
 

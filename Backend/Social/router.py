@@ -4,12 +4,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from Backend.Auth.dependencies import get_current_user
 from Backend.Auth.models import User
 from Backend.Core.exceptions import InsufficientFundsError
+from Backend.db import get_session
 from Backend.Game.service import GameService
 from Backend.Notification.service import NotificationService
 from Backend.Social.schemas import FriendResponse, UserSearchResponse
 from Backend.Social.service import FriendService
 from Backend.Wallet.services import WalletService
-from Backend.db import get_session
 
 router = APIRouter(prefix="/friends", tags=["friends"])
 
@@ -61,16 +61,36 @@ async def remove_friend(friend_id: int,
 @router.get("")
 async def get_friends(user: User = Depends(get_current_user), session: AsyncSession = Depends(get_session)) -> list[FriendResponse]:
     friend_service = FriendService(session)
-    friends = await friend_service.get_friends(user.id)
-    return [FriendResponse.model_validate(f) for f in friends ]
+    rows = await friend_service.get_friends(user.id)
 
+    return [
+        FriendResponse(
+            id=f.id,
+            user_id=f.user_id,
+            friend_id=f.friend_id,
+            status=f.status.value if hasattr(f.status, "value") else str(f.status),
+            other_user_id=other_user_id,
+            username=username,
+        )
+        for f, other_user_id, username in rows
+    ]
 
 
 @router.get("/pending")
 async def get_pending_requests(user: User = Depends(get_current_user), session: AsyncSession = Depends(get_session)) -> list[FriendResponse]:
     friend_service = FriendService(session)
-    pending_requests = await friend_service.get_pending_request(user.id)
-    return [FriendResponse.model_validate(r) for r in pending_requests]
+    rows = await friend_service.get_pending_request(user.id)
+    return [
+        FriendResponse(
+            id=f.id,
+            user_id=f.user_id,
+            friend_id=f.friend_id,
+            status=f.status.value if hasattr(f.status, "value") else str(f.status),
+            other_user_id=other_user_id,
+            username=username,
+        )
+        for f, other_user_id, username in rows
+    ]
 
 
 @router.get("/search", response_model=list[UserSearchResponse])
@@ -90,7 +110,7 @@ async def get_friends_game_status(game_id: int,
     friend_service = FriendService(session)
 
     friends = await friend_service.get_friends(user.id)
-    friend_ids = [f.friend_id if f.user_id == user.id else f.user_id for f in friends]
+    friend_ids = [other_id for _f, other_id, _name in friends]
     if friend_id not in friend_ids:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="User is not your friend")
 

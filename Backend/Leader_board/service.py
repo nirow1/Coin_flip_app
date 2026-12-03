@@ -57,8 +57,7 @@ class LeaderBoardService:
         if friends_only:
             friends = await self.friend_service.get_friends(user_id)
             friend_ids = {
-                f.user_id if f.user_id != user_id else f.friend_id
-                for f in friends
+                other_id for _f, other_id, _name in friends
             }
             if not friend_ids:
                 return []
