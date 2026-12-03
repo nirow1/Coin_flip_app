@@ -12,32 +12,48 @@ interface AuthContextType {
   isInitializing: boolean;
   /** True while login/register request is in flight. */
   isLoading: boolean;
-  login: (email: string, password: string) => Promise<boolean>;
+  login: (email: string, password: string) => Promise<AuthResult>;
   getMe: () => Promise<void>;
-  register: (data: RegisterData) => Promise<boolean>;
+  register: (data: RegisterData) => Promise<AuthResult>;
   logout: () => Promise<void>;
 }
 
 export const AuthContext = createContext<AuthContextType>({} as AuthContextType);
+
+export type AuthResult =
+  | { ok: true }
+  | { ok: false; error: string; status?: number };
+
+function apiFailure(err: unknown): Extract<AuthResult, { ok: false }> {
+  const res = (err as { response?: { status?: number; data?: { detail?: unknown } } })
+    ?.response;
+  const detail = res?.data?.detail;
+  return {
+    ok: false,
+    error: typeof detail === "string" ? detail : "Something went wrong",
+    status: res?.status,
+  };
+}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [isInitializing, setIsInitializing] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
 
-  const login = async (email: string, password: string): Promise<boolean> => {
+  const login = async (email: string, password: string): Promise<AuthResult> => {
     setIsLoading(true);
     try {
       const res = await apiLogin(email, password);
 
       if (res.data.ok) {
         setUser({ email });
-        return true;
+        return { ok: true };
       }
-      return false;
+
+      return { ok: false, error: "Login failed" };
     } catch (err) {
       console.error("Login failed:", err);
-      return false;
+      return apiFailure(err);
     } finally {
       setIsLoading(false);
     }
@@ -64,14 +80,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setOnAuthExpired(() => setUser(null));
   }, []);
 
-  const register = async (data: RegisterData): Promise<boolean> => {
+  const register = async (data: RegisterData): Promise<AuthResult> => {
     setIsLoading(true);
     try {
       const res = await apiRegister(data);
-      return res != null;
+      return { ok: true };
     } catch (err) {
       console.error("Register failed:", err);
-      return false;
+      return apiFailure(err);
     } finally {
       setIsLoading(false);
     }

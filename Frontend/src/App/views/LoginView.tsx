@@ -1,7 +1,9 @@
 import { useContext, useState, useEffect} from "react";
 import { Eye, EyeOff, Lock, Mail } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { AuthContext } from "../../Context/AuthContext";
+import { resendVerification } from "../../Api/auth";
+
 
 export default function Login() {
   const auth = useContext(AuthContext);
@@ -10,6 +12,15 @@ export default function Login() {
   const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [searchParams] = useSearchParams();
+  const justRegistered = searchParams.get("registered") === "1";
+  const justVerified = searchParams.get("verified") === "1";
+
+  // Email verification
+  const [error, setError] = useState<string | null>(null);
+  const [needsVerification, setNeedsVerification] = useState(false);
+  const [resendMessage, setResendMessage] = useState<string | null>(null);
+  const [resendLoading, setResendLoading] = useState(false);
 
 
   useEffect(() => {
@@ -21,7 +32,29 @@ export default function Login() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (auth?.isLoading) return;
-    await auth?.login(email, password);
+    setError(null);
+    setNeedsVerification(false);
+    setResendMessage(null);
+    const result = await auth?.login(email, password);
+    if (!result || result.ok) return;
+    setError(result.error);
+    if (result.status === 403) {
+      setNeedsVerification(true);
+    }
+  };
+
+  const handleResend = async () => {
+    if (!email || resendLoading) return;
+    setResendLoading(true);
+    setResendMessage(null);
+    try {
+      await resendVerification(email);
+      setResendMessage("If an account exists for that email, a new confirmation link was sent.");
+    } catch {
+      setResendMessage("Could not resend right now. Try again in a minute.");
+    } finally {
+      setResendLoading(false);
+    }
   };
 
   if (auth?.isInitializing) return null;
@@ -39,6 +72,16 @@ export default function Login() {
           </div>
           <h1 className="text-xl font-semibold text-gray-900">Welcome back</h1>
           <p className="text-sm text-gray-500">Sign in to your account</p>
+          {justRegistered && (
+            <p className="mt-2 text-sm text-center text-gray-700">
+              Check your email to confirm your account before signing in.
+            </p>
+          )}
+          {justVerified && (
+            <p className="mt-2 text-sm text-center text-gray-700">
+              Email confirmed. You can sign in now.
+            </p>
+          )}
         </div>
 
         {/* Form */}
@@ -92,6 +135,26 @@ export default function Login() {
                 onChange={(e) => setPassword(e.target.value)}
                 className="w-full pl-9 pr-10 py-2.5 text-sm border border-gray-200 rounded-lg outline-none focus:ring-2 focus:ring-gray-900 focus:border-transparent transition placeholder:text-gray-400 text-gray-900"
               />
+
+              {error && (
+                <p className="text-sm text-red-600 text-center">{error}</p>
+              )}
+
+              {needsVerification && (
+                <button
+                  type="button"
+                  onClick={handleResend}
+                  disabled={resendLoading || !email}
+                  className="w-full py-2 text-sm font-medium text-gray-900 underline disabled:opacity-60"
+                >
+                  {resendLoading ? "Sending…" : "Resend confirmation email"}
+                </button>
+              )}
+
+              {resendMessage && (
+                <p className="text-sm text-gray-600 text-center">{resendMessage}</p>
+              )}
+
               <button
                 type="button"
                 onClick={() => setShowPassword((v) => !v)}

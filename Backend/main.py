@@ -9,7 +9,13 @@ from Backend.Leader_board.router import router as leaderboard_router
 from Backend.lifespan import lifespan
 from Backend.Wallet.router import router as wallet_router
 
-app = FastAPI(title="Daily Flip API", lifespan=lifespan)
+app = FastAPI(
+    title="Daily Flip API",
+    lifespan=lifespan,
+    docs_url=None,
+    redoc_url=None,
+    openapi_url=None,
+)
 
 app.include_router(auth_router, prefix="/auth")
 app.include_router(wallet_router)

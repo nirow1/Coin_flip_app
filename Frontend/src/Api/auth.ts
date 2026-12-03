@@ -21,3 +21,9 @@ export const login = (email: string, password: string) =>
   client.post('/auth/login', { email, password });
 
 export const refresh = () => client.post('/auth/refresh');
+
+export const verifyEmail = (token: string) =>
+  client.post('/auth/verify-email', { token });
+
+export const resendVerification = (email: string) =>
+  client.post('/auth/resend-verification', { email });

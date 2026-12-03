@@ -16,18 +16,24 @@ export default function Register() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [country, setCountry] = useState("");
   const [dob, setDob] = useState("");
+  const [error, setError] = useState<string | null>(null);
 
   const passwordsMatch = password === confirmPassword && password.length > 0;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (auth?.isLoading) return;
+  
+    setError(null);
     const registerData: RegisterData = { email, password, country, dob, username };
-    const ok = await auth?.register(registerData);
-
-    if (ok) {
-      navigate("/login");
+    const result = await auth?.register(registerData);
+  
+    if (!result) return;
+    if (result.ok) {
+      navigate("/login?registered=1");
+      return;
     }
+    setError(result.error);
   };
 
   return (
@@ -230,6 +236,10 @@ export default function Register() {
               />
             </div>
           </div>
+
+          {error && (
+            <p className="text-sm text-red-600 text-center">{error}</p>
+          )}
 
           {/* Submit */}
           <button
